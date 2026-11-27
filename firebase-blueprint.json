@@ -1,0 +1,347 @@
+{
+  "entities": {
+    "Vaga": {
+      "title": "Vaga",
+      "description": "Public job opportunity listed in Vagas em Maceio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "empresa": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "empresaLogo": { "type": "string", "maxLength": 500000 },
+        "funcao": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tipo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "vagaAfirmativa": { "type": "string", "maxLength": 80 },
+        "local": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "requisitos": { "type": "string", "maxLength": 5000 },
+        "selecao": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "validade": { "type": "string", "maxLength": 20 },
+        "linkAcesso": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "destaque": { "type": "boolean" },
+        "salario": { "type": "string", "maxLength": 200 },
+        "beneficios": { "type": "string", "maxLength": 2000 },
+        "quantidade": { "type": "integer", "description": "Number of open positions (0 means Quantidade não informada)" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "atualizadoEm": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "empresa", "funcao", "tipo", "local", "requisitos", "selecao", "validade", "linkAcesso", "criadoEm", "updatedAt"]
+    },
+    "Curso": {
+      "title": "Curso",
+      "description": "Course or qualification opportunity in Maceio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instituicao": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "instituicaoLogo": { "type": "string", "maxLength": 500000 },
+        "tipo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "qual": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "local": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "requisitos": { "type": "string", "maxLength": 5000 },
+        "contato": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "linkAcesso": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "escolaridade": { "type": "string", "maxLength": 120 },
+        "duracao": { "type": "string", "maxLength": 120 },
+        "horarios": { "type": "array", "description": "Course shifts: matutino, vespertino, noturno" },
+        "gratuito": { "type": "boolean" },
+        "validade": { "type": "string", "maxLength": 20, "description": "ISO date YYYY-MM-DD, 'sem-validade', or 'ate-fechar-turma'" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "instituicao", "tipo", "qual", "local", "requisitos", "contato", "linkAcesso", "criadoEm", "updatedAt"]
+    },
+    "Dica": {
+      "title": "Dica",
+      "description": "Career tip article, video, or podcast.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "subtitulo": { "type": "string", "maxLength": 400 },
+        "imagem": { "type": "string", "maxLength": 500000 },
+        "tipoMidia": { "type": "string", "enum": ["imagem", "video", "audio"] },
+        "videoTipo": { "type": "string", "enum": ["interno", "incorporado"] },
+        "videoUrl": { "type": "string", "maxLength": 900000 },
+        "audioUrl": { "type": "string", "maxLength": 900000 },
+        "pontos": { "type": "array" },
+        "textoCompleto": { "type": "string", "maxLength": 20000 },
+        "categoria": { "type": "string", "maxLength": 120 },
+        "data": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titulo", "imagem", "pontos", "data", "updatedAt"]
+    },
+    "Depoimento": {
+      "title": "Depoimento",
+      "description": "User success testimonial subject to manager approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bairro": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fotoUrl": { "type": "string", "maxLength": 500000 },
+        "texto": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "aprovado": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pendente", "aprovado", "rejeitado"] },
+        "criadoEm": { "type": "string", "maxLength": 60 },
+        "autorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "autorRole": { "type": "string", "enum": ["gerente", "atualizador"] },
+        "autorId": { "type": "string", "enum": ["gerente", "atualizador1", "atualizador2"] },
+        "autorNome": { "type": "string", "maxLength": 120 },
+        "autorFoto": { "type": "string", "maxLength": 500000 },
+        "motivoRejeicao": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nome", "bairro", "texto", "aprovado", "status", "criadoEm", "autorUid", "updatedAt"]
+    },
+    "PendingAction": {
+      "title": "PendingAction",
+      "description": "Pending submission created by an Atualizador for Gerente review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tipoItem": { "type": "string", "enum": ["vaga", "curso", "dica", "depoimento", "aula"] },
+        "acao": { "type": "string", "enum": ["criar", "editar", "excluir"] },
+        "itemOriginalId": { "type": "string", "maxLength": 128 },
+        "dados": { "type": "object" },
+        "submetidoPor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "submetidoPorId": { "type": "string", "enum": ["gerente", "atualizador1", "atualizador2"] },
+        "submetidoPorFoto": { "type": "string", "maxLength": 500000 },
+        "dataSubmissao": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pendente", "aprovado", "rejeitado"] },
+        "motivoRejeicao": { "type": "string", "maxLength": 500 },
+        "autorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tipoItem", "acao", "dados", "submetidoPor", "dataSubmissao", "status", "autorUid", "updatedAt"]
+    },
+    "PortalSetting": {
+      "title": "PortalSetting",
+      "description": "Public portal configuration and editorial content documents.",
+      "type": "object",
+      "properties": {
+        "settingType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["settingType", "payload", "updatedAt"]
+    },
+    "AccessCounterStats": {
+      "title": "AccessCounterStats",
+      "description": "Global portal access counter document.",
+      "type": "object",
+      "properties": {
+        "totalAcessos": { "type": "integer" },
+        "acessosHoje": { "type": "integer" },
+        "dataHoje": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalAcessos", "acessosHoje", "dataHoje", "updatedAt"]
+    },
+    "PopupAdStats": {
+      "title": "PopupAdStats",
+      "description": "Global popup advertisement click and impression counters.",
+      "type": "object",
+      "properties": {
+        "totalCliques": { "type": "integer" },
+        "cliquesHoje": { "type": "integer" },
+        "dataHoje": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "totalVisualizacoes": { "type": "integer" },
+        "cliquesManha": { "type": "integer" },
+        "cliquesTarde": { "type": "integer" },
+        "cliquesNoite": { "type": "integer" },
+        "cliquesVagas": { "type": "integer" },
+        "cliquesCursos": { "type": "integer" },
+        "cliquesDicas": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "totalCliques", "cliquesHoje", "dataHoje", "totalVisualizacoes",
+        "cliquesManha", "cliquesTarde", "cliquesNoite",
+        "cliquesVagas", "cliquesCursos", "cliquesDicas", "updatedAt"
+      ]
+    },
+    "AdminProfilePublic": {
+      "title": "AdminProfilePublic",
+      "description": "Team profile display details (no secret passwords).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["gerente", "atualizador1", "atualizador2"] },
+        "role": { "type": "string", "enum": ["gerente", "atualizador"] },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cargo": { "type": "string", "maxLength": 120 },
+        "descricao": { "type": "string", "maxLength": 200 },
+        "fotoUrl": { "type": "string", "maxLength": 500000 },
+        "collaboratorEmail": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "role", "nome", "descricao", "fotoUrl", "updatedAt"]
+    },
+    "AdminSecret": {
+      "title": "AdminSecret",
+      "description": "Restricted profile password secret document.",
+      "type": "object",
+      "properties": {
+        "profileId": { "type": "string", "enum": ["gerente", "atualizador1", "atualizador2"] },
+        "senha": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["profileId", "senha", "updatedAt"]
+    },
+    "CollaboratorAccess": {
+      "title": "CollaboratorAccess",
+      "description": "Authorized collaborator Google email mapping.",
+      "type": "object",
+      "properties": {
+        "profileId": { "type": "string", "enum": ["atualizador1", "atualizador2"] },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["profileId", "email", "active", "updatedAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Trusted admin UID record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["gerente"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Aula": {
+      "title": "Aula",
+      "description": "Video lesson in Escola VM with optional PDF activity, sponsor link, and timed partner ad.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "descricao": { "type": "string", "maxLength": 5000 },
+        "categoria": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "videoTipo": { "type": "string", "enum": ["interno", "incorporado"] },
+        "videoUrl": { "type": "string", "maxLength": 900000 },
+        "capaUrl": { "type": "string", "maxLength": 500000 },
+        "atividadeUrl": { "type": "string", "maxLength": 900000 },
+        "atividadeTipo": { "type": "string", "enum": ["link", "pdf"] },
+        "atividadeNome": { "type": "string", "maxLength": 200 },
+        "patrocinadorNome": { "type": "string", "maxLength": 150 },
+        "patrocinadorLink": { "type": "string", "maxLength": 2000 },
+        "anuncioAtivo": { "type": "boolean" },
+        "anuncioTipo": { "type": "string", "enum": ["imagem", "video"] },
+        "anuncioMidiaTipo": { "type": "string", "enum": ["interno", "incorporado"] },
+        "anuncioMidiaUrl": { "type": "string", "maxLength": 900000 },
+        "anuncioLink": { "type": "string", "maxLength": 2000 },
+        "anuncioMomentoSegundos": { "type": "integer" },
+        "anuncioDuracaoPularSegundos": { "type": "integer" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titulo", "descricao", "categoria", "videoTipo", "videoUrl", "criadoEm", "updatedAt"]
+    },
+    "AnalyticsDaily": {
+      "title": "AnalyticsDaily",
+      "description": "Daily aggregated portal access analytics (visits, page views, duration, devices, hours, gender poll).",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "visits": { "type": "integer" },
+        "pageViews": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "durationSessions": { "type": "integer" },
+        "pages": { "type": "object" },
+        "devices": { "type": "object" },
+        "periods": { "type": "object" },
+        "hours": { "type": "object" },
+        "gender": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "visits", "pageViews", "durationSeconds", "durationSessions", "pages", "devices", "periods", "hours", "gender", "updatedAt"]
+    },
+    "SimuladorBannerDaily": {
+      "title": "SimuladorBannerDaily",
+      "description": "Daily views and clicks for partner banners across the 3 Simular menus.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "entrevistaViews": { "type": "integer" },
+        "entrevistaClicks": { "type": "integer" },
+        "curriculoViews": { "type": "integer" },
+        "curriculoClicks": { "type": "integer" },
+        "fazerCurriculoViews": { "type": "integer" },
+        "fazerCurriculoClicks": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date",
+        "entrevistaViews",
+        "entrevistaClicks",
+        "curriculoViews",
+        "curriculoClicks",
+        "fazerCurriculoViews",
+        "fazerCurriculoClicks",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/vagas/{vagaId}": {
+      "schema": { "$ref": "#/entities/Vaga" },
+      "description": "Active job opportunities collection"
+    },
+    "/cursos/{cursoId}": {
+      "schema": { "$ref": "#/entities/Curso" },
+      "description": "Active courses collection"
+    },
+    "/dicas/{dicaId}": {
+      "schema": { "$ref": "#/entities/Dica" },
+      "description": "Career tips, videos and podcasts collection"
+    },
+    "/depoimentos/{depoimentoId}": {
+      "schema": { "$ref": "#/entities/Depoimento" },
+      "description": "Success testimonials collection (publicly filtered by aprovado == true)"
+    },
+    "/pendingActions/{pendingId}": {
+      "schema": { "$ref": "#/entities/PendingAction" },
+      "description": "Pending actions awaiting Gerente approval"
+    },
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PortalSetting" },
+      "description": "Public site configuration and content documents"
+    },
+    "/portalStats/{statId}": {
+      "schema": { "$ref": "#/entities/AccessCounterStats" },
+      "description": "Global portal statistics documents (accessCounter and popupAdStats)"
+    },
+    "/adminProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/AdminProfilePublic" },
+      "description": "Team profile display names and round photos"
+    },
+    "/adminSecrets/{profileId}": {
+      "schema": { "$ref": "#/entities/AdminSecret" },
+      "description": "Isolated profile access passwords"
+    },
+    "/collaborators/{profileId}": {
+      "schema": { "$ref": "#/entities/CollaboratorAccess" },
+      "description": "Google email allowlist for Atualizador 1 and Atualizador 2"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Verified Gerente UIDs"
+    },
+    "/aulas/{aulaId}": {
+      "schema": { "$ref": "#/entities/Aula" },
+      "description": "Escola VM video lessons collection"
+    },
+    "/analyticsDaily/{dateKey}": {
+      "schema": { "$ref": "#/entities/AnalyticsDaily" },
+      "description": "Daily aggregated access statistics readable only by Gerente"
+    },
+    "/simuladorBannerDaily/{dateKey}": {
+      "schema": { "$ref": "#/entities/SimuladorBannerDaily" },
+      "description": "Daily views and clicks for Simular partner banners readable only by Gerente"
+    }
+  }
+}

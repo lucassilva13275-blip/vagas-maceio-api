@@ -1,0 +1,799 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isMasterGerente() {
+      return isVerifiedUser() && request.auth.token.email == 'lucas.silva13275@gmail.com';
+    }
+
+    function isGerente() {
+      return isMasterGerente()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isCollaboratorFor(profileId) {
+      return isVerifiedUser()
+        && isValidId(profileId)
+        && exists(/databases/$(database)/documents/collaborators/$(profileId))
+        && get(/databases/$(database)/documents/collaborators/$(profileId)).data.active == true
+        && get(/databases/$(database)/documents/collaborators/$(profileId)).data.email == request.auth.token.email;
+    }
+
+    function isAnyCollaborator() {
+      return isCollaboratorFor('atualizador1') || isCollaboratorFor('atualizador2');
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validators (Validation Blueprints)
+    // ---------------------------------------------------------
+    function isValidVaga(data, vagaId) {
+      return data.keys().hasAll([
+          'id', 'empresa', 'funcao', 'tipo', 'local', 'requisitos',
+          'selecao', 'validade', 'linkAcesso', 'criadoEm', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'empresa', 'empresaLogo', 'funcao', 'tipo', 'vagaAfirmativa', 'local', 'requisitos',
+          'selecao', 'validade', 'linkAcesso', 'destaque', 'salario', 'beneficios',
+          'quantidade', 'criadoEm', 'atualizadoEm', 'updatedAt'
+        ])
+        && data.id == vagaId
+        && data.empresa is string && data.empresa.size() >= 1 && data.empresa.size() <= 200
+        && isOptionalString(data, 'empresaLogo', 500000)
+        && data.funcao is string && data.funcao.size() >= 1 && data.funcao.size() <= 200
+        && data.tipo is string && data.tipo.size() >= 1 && data.tipo.size() <= 60
+        && isOptionalString(data, 'vagaAfirmativa', 80)
+        && data.local is string && data.local.size() >= 1 && data.local.size() <= 100
+        && data.requisitos is string && data.requisitos.size() <= 5000
+        && data.selecao is string && data.selecao.size() >= 1 && data.selecao.size() <= 150
+        && data.validade is string && (data.validade.size() == 0 || (data.validade.size() >= 8 && data.validade.size() <= 20))
+        && data.linkAcesso is string && data.linkAcesso.size() >= 1 && data.linkAcesso.size() <= 2000
+        && isOptionalBool(data, 'destaque')
+        && isOptionalString(data, 'salario', 200)
+        && isOptionalString(data, 'beneficios', 2000)
+        && isOptionalInt(data, 'quantidade', 0, 10000)
+        && data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40
+        && isOptionalString(data, 'atualizadoEm', 40)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCurso(data, cursoId) {
+      return data.keys().hasAll([
+          'id', 'instituicao', 'tipo', 'qual', 'local', 'requisitos',
+          'contato', 'linkAcesso', 'criadoEm', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'instituicao', 'instituicaoLogo', 'tipo', 'qual', 'local', 'requisitos',
+          'contato', 'linkAcesso', 'escolaridade', 'duracao', 'horarios', 'gratuito',
+          'validade', 'criadoEm', 'updatedAt'
+        ])
+        && data.id == cursoId
+        && data.instituicao is string && data.instituicao.size() >= 1 && data.instituicao.size() <= 200
+        && isOptionalString(data, 'instituicaoLogo', 500000)
+        && data.tipo is string && data.tipo.size() >= 1 && data.tipo.size() <= 80
+        && data.qual is string && data.qual.size() >= 1 && data.qual.size() <= 200
+        && data.local is string && data.local.size() >= 1 && data.local.size() <= 100
+        && data.requisitos is string && data.requisitos.size() <= 5000
+        && data.contato is string && data.contato.size() >= 1 && data.contato.size() <= 150
+        && data.linkAcesso is string && data.linkAcesso.size() >= 1 && data.linkAcesso.size() <= 2000
+        && isOptionalString(data, 'escolaridade', 120)
+        && isOptionalString(data, 'duracao', 120)
+        && (!('horarios' in data) || (
+          data.horarios is list
+          && data.horarios.size() <= 3
+          && data.horarios.hasOnly(['matutino', 'vespertino', 'noturno'])
+        ))
+        && isOptionalBool(data, 'gratuito')
+        && isOptionalString(data, 'validade', 20)
+        && data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDica(data, dicaId) {
+      return data.keys().hasAll(['id', 'titulo', 'imagem', 'pontos', 'data', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titulo', 'subtitulo', 'imagem', 'tipoMidia', 'videoTipo',
+          'videoUrl', 'audioUrl', 'pontos', 'textoCompleto', 'categoria',
+          'data', 'updatedAt'
+        ])
+        && data.id == dicaId
+        && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 250
+        && isOptionalString(data, 'subtitulo', 400)
+        && data.imagem is string && data.imagem.size() <= 500000
+        && (!('tipoMidia' in data) || data.tipoMidia in ['imagem', 'video', 'audio'])
+        && (!('videoTipo' in data) || data.videoTipo in ['interno', 'incorporado'])
+        && isOptionalString(data, 'videoUrl', 900000)
+        && isOptionalString(data, 'audioUrl', 900000)
+        && data.pontos is list && data.pontos.size() <= 50
+        && (data.pontos.size() == 0 || data.pontos[0] is string)
+        && isOptionalString(data, 'textoCompleto', 20000)
+        && isOptionalString(data, 'categoria', 120)
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAula(data, aulaId) {
+      return data.keys().hasAll([
+          'id', 'titulo', 'descricao', 'categoria', 'videoTipo',
+          'videoUrl', 'criadoEm', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'titulo', 'descricao', 'categoria', 'videoTipo', 'videoUrl',
+          'capaUrl', 'atividadeUrl', 'atividadeTipo', 'atividadeNome',
+          'patrocinadorNome', 'patrocinadorLink', 'anuncioAtivo', 'anuncioTipo',
+          'anuncioMidiaTipo', 'anuncioMidiaUrl', 'anuncioLink',
+          'anuncioMomentoSegundos', 'anuncioDuracaoPularSegundos',
+          'criadoEm', 'updatedAt'
+        ])
+        && data.id == aulaId
+        && data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 250
+        && data.descricao is string && data.descricao.size() <= 5000
+        && data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 80
+        && data.videoTipo in ['interno', 'incorporado']
+        && data.videoUrl is string && data.videoUrl.size() <= 900000
+        && isOptionalString(data, 'capaUrl', 500000)
+        && isOptionalString(data, 'atividadeUrl', 900000)
+        && (!('atividadeTipo' in data) || data.atividadeTipo in ['link', 'pdf'])
+        && isOptionalString(data, 'atividadeNome', 200)
+        && isOptionalString(data, 'patrocinadorNome', 150)
+        && isOptionalString(data, 'patrocinadorLink', 2000)
+        && isOptionalBool(data, 'anuncioAtivo')
+        && (!('anuncioTipo' in data) || data.anuncioTipo in ['imagem', 'video'])
+        && (!('anuncioMidiaTipo' in data) || data.anuncioMidiaTipo in ['interno', 'incorporado'])
+        && isOptionalString(data, 'anuncioMidiaUrl', 900000)
+        && isOptionalString(data, 'anuncioLink', 2000)
+        && isOptionalInt(data, 'anuncioMomentoSegundos', 0, 86400)
+        && isOptionalInt(data, 'anuncioDuracaoPularSegundos', 0, 300)
+        && data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDepoimento(data, depoId) {
+      return data.keys().hasAll([
+          'id', 'nome', 'bairro', 'texto', 'aprovado', 'status',
+          'criadoEm', 'autorUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'nome', 'bairro', 'fotoUrl', 'texto', 'aprovado', 'status',
+          'criadoEm', 'autorUid', 'autorRole', 'autorId', 'autorNome',
+          'autorFoto', 'motivoRejeicao', 'updatedAt'
+        ])
+        && data.id == depoId
+        && data.nome is string && data.nome.size() >= 1 && data.nome.size() <= 120
+        && data.bairro is string && data.bairro.size() >= 1 && data.bairro.size() <= 100
+        && isOptionalString(data, 'fotoUrl', 500000)
+        && data.texto is string && data.texto.size() >= 1 && data.texto.size() <= 2000
+        && data.aprovado is bool
+        && data.status in ['pendente', 'aprovado', 'rejeitado']
+        && data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 60
+        && data.autorUid is string && data.autorUid.size() >= 1 && data.autorUid.size() <= 128
+        && (!('autorRole' in data) || data.autorRole in ['gerente', 'atualizador'])
+        && (!('autorId' in data) || data.autorId in ['gerente', 'atualizador1', 'atualizador2'])
+        && isOptionalString(data, 'autorNome', 120)
+        && isOptionalString(data, 'autorFoto', 500000)
+        && isOptionalString(data, 'motivoRejeicao', 500)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPendingAction(data, pendingId) {
+      return data.keys().hasAll([
+          'id', 'tipoItem', 'acao', 'dados', 'submetidoPor',
+          'dataSubmissao', 'status', 'autorUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'tipoItem', 'acao', 'itemOriginalId', 'dados',
+          'submetidoPor', 'submetidoPorId', 'submetidoPorFoto',
+          'dataSubmissao', 'status', 'motivoRejeicao', 'autorUid', 'updatedAt'
+        ])
+        && data.id == pendingId
+        && data.tipoItem in ['vaga', 'curso', 'dica', 'depoimento', 'aula']
+        && data.acao in ['criar', 'editar', 'excluir']
+        && isOptionalString(data, 'itemOriginalId', 128)
+        && data.dados is map && data.dados.keys().size() <= 50
+        && data.submetidoPor is string && data.submetidoPor.size() >= 1 && data.submetidoPor.size() <= 120
+        && (!('submetidoPorId' in data) || data.submetidoPorId in ['gerente', 'atualizador1', 'atualizador2'])
+        && isOptionalString(data, 'submetidoPorFoto', 500000)
+        && data.dataSubmissao is string && data.dataSubmissao.size() >= 1 && data.dataSubmissao.size() <= 80
+        && data.status in ['pendente', 'aprovado', 'rejeitado']
+        && isOptionalString(data, 'motivoRejeicao', 500)
+        && data.autorUid is string && data.autorUid.size() >= 1 && data.autorUid.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPortalSetting(settingId, data) {
+      return settingId in [
+          'homeSettings', 'tiposVagas', 'tiposCursos', 'quemSomos',
+          'decoration', 'popupAd', 'partnerButton', 'depoimentosSettings',
+          'legalDocs', 'jobHunterSettings', 'contatoSettings', 'accessCounterSettings',
+          'socialLinksSettings', 'escolaVmSettings', 'pixDonationSettings', 'teamShowcase',
+          'analyticsSettings', 'simuladorBanners'
+        ]
+        && data.keys().hasAll(['settingType', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['settingType', 'payload', 'updatedAt'])
+        && data.settingType == settingId
+        && data.payload is map && data.payload.keys().size() <= 50
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAccessCounter(data) {
+      return data.keys().hasAll(['totalAcessos', 'acessosHoje', 'dataHoje', 'updatedAt'])
+        && data.keys().hasOnly(['totalAcessos', 'acessosHoje', 'dataHoje', 'updatedAt'])
+        && data.totalAcessos is int && data.totalAcessos >= 0 && data.totalAcessos <= 1000000000
+        && data.acessosHoje is int && data.acessosHoje >= 0 && data.acessosHoje <= 1000000000
+        && data.dataHoje is string && data.dataHoje.size() == 10
+        && data.dataHoje.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAccessIncrement(inc, prev) {
+      return inc.totalAcessos == prev.totalAcessos + 1
+        && (
+          (inc.dataHoje == prev.dataHoje && inc.acessosHoje == prev.acessosHoje + 1)
+          || (inc.dataHoje != prev.dataHoje && inc.dataHoje > prev.dataHoje && inc.acessosHoje == 1)
+        );
+    }
+
+    function isBoundedCounterInt(val) {
+      return val is int && val >= 0 && val <= 1000000000;
+    }
+
+    function isOneOfThreeIncremented(aNew, aOld, bNew, bOld, cNew, cOld) {
+      return (aNew == aOld + 1 && bNew == bOld && cNew == cOld)
+        || (aNew == aOld && bNew == bOld + 1 && cNew == cOld)
+        || (aNew == aOld && bNew == bOld && cNew == cOld + 1);
+    }
+
+    function isValidPopupAdStats(data) {
+      return data.keys().hasAll([
+          'totalCliques', 'cliquesHoje', 'dataHoje', 'totalVisualizacoes',
+          'cliquesManha', 'cliquesTarde', 'cliquesNoite',
+          'cliquesVagas', 'cliquesCursos', 'cliquesDicas', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalCliques', 'cliquesHoje', 'dataHoje', 'totalVisualizacoes',
+          'cliquesManha', 'cliquesTarde', 'cliquesNoite',
+          'cliquesVagas', 'cliquesCursos', 'cliquesDicas', 'updatedAt'
+        ])
+        && isBoundedCounterInt(data.totalCliques)
+        && isBoundedCounterInt(data.cliquesHoje)
+        && isBoundedCounterInt(data.totalVisualizacoes)
+        && isBoundedCounterInt(data.cliquesManha)
+        && isBoundedCounterInt(data.cliquesTarde)
+        && isBoundedCounterInt(data.cliquesNoite)
+        && isBoundedCounterInt(data.cliquesVagas)
+        && isBoundedCounterInt(data.cliquesCursos)
+        && isBoundedCounterInt(data.cliquesDicas)
+        && data.dataHoje is string && data.dataHoje.size() == 10
+        && data.dataHoje.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPopupAdStatsInitial(data) {
+      return (
+          data.totalCliques == 0 && data.cliquesHoje == 0 && data.totalVisualizacoes == 1
+          && data.cliquesManha == 0 && data.cliquesTarde == 0 && data.cliquesNoite == 0
+          && data.cliquesVagas == 0 && data.cliquesCursos == 0 && data.cliquesDicas == 0
+        ) || (
+          data.totalCliques == 1 && data.cliquesHoje == 1 && data.totalVisualizacoes == 0
+          && data.cliquesManha <= 1 && data.cliquesTarde <= 1 && data.cliquesNoite <= 1
+          && (data.cliquesManha + data.cliquesTarde + data.cliquesNoite) == 1
+          && data.cliquesVagas <= 1 && data.cliquesCursos <= 1 && data.cliquesDicas <= 1
+          && (data.cliquesVagas + data.cliquesCursos + data.cliquesDicas) == 1
+        );
+    }
+
+    function isValidPopupAdViewIncrement(inc, prev) {
+      return inc.totalVisualizacoes == prev.totalVisualizacoes + 1
+        && inc.totalCliques == prev.totalCliques
+        && inc.cliquesHoje == prev.cliquesHoje
+        && inc.dataHoje == prev.dataHoje
+        && inc.cliquesManha == prev.cliquesManha
+        && inc.cliquesTarde == prev.cliquesTarde
+        && inc.cliquesNoite == prev.cliquesNoite
+        && inc.cliquesVagas == prev.cliquesVagas
+        && inc.cliquesCursos == prev.cliquesCursos
+        && inc.cliquesDicas == prev.cliquesDicas;
+    }
+
+    function isValidPopupAdClickIncrement(inc, prev) {
+      return inc.totalCliques == prev.totalCliques + 1
+        && inc.totalVisualizacoes == prev.totalVisualizacoes
+        && (
+          (inc.dataHoje == prev.dataHoje && inc.cliquesHoje == prev.cliquesHoje + 1)
+          || (inc.dataHoje != prev.dataHoje && inc.dataHoje > prev.dataHoje && inc.cliquesHoje == 1)
+        )
+        && isOneOfThreeIncremented(inc.cliquesManha, prev.cliquesManha, inc.cliquesTarde, prev.cliquesTarde, inc.cliquesNoite, prev.cliquesNoite)
+        && isOneOfThreeIncremented(inc.cliquesVagas, prev.cliquesVagas, inc.cliquesCursos, prev.cliquesCursos, inc.cliquesDicas, prev.cliquesDicas);
+    }
+
+    function isValidAdminProfilePublic(profileId, data) {
+      return profileId in ['gerente', 'atualizador1', 'atualizador2']
+        && data.keys().hasAll(['id', 'role', 'nome', 'descricao', 'fotoUrl', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'role', 'nome', 'cargo', 'descricao', 'fotoUrl', 'collaboratorEmail', 'updatedAt'])
+        && data.id == profileId
+        && data.role in ['gerente', 'atualizador']
+        && data.nome is string && data.nome.size() >= 1 && data.nome.size() <= 120
+        && isOptionalString(data, 'cargo', 120)
+        && data.descricao is string && data.descricao.size() <= 200
+        && data.fotoUrl is string && data.fotoUrl.size() <= 500000
+        && isOptionalString(data, 'collaboratorEmail', 200)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminSecret(profileId, data) {
+      return profileId in ['gerente', 'atualizador1', 'atualizador2']
+        && data.keys().hasAll(['profileId', 'senha', 'updatedAt'])
+        && data.keys().hasOnly(['profileId', 'senha', 'updatedAt'])
+        && data.profileId == profileId
+        && data.senha is string && data.senha.size() >= 1 && data.senha.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCollaborator(profileId, data) {
+      return profileId in ['atualizador1', 'atualizador2']
+        && data.keys().hasAll(['profileId', 'email', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['profileId', 'email', 'active', 'updatedAt'])
+        && data.profileId == profileId
+        && data.email is string && data.email.size() <= 200
+        && data.active is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isBoundedAnalyticsInt(val) {
+      return val is int && val >= 0 && val <= 100000000;
+    }
+
+    function isValidAnalyticsPages(p) {
+      return p is map
+        && p.keys().hasAll(['home', 'vagas', 'tiposVagas', 'cursos', 'tiposCursos', 'aulas', 'dicas', 'entrevista', 'contato'])
+        && p.keys().hasOnly(['home', 'vagas', 'tiposVagas', 'cursos', 'tiposCursos', 'aulas', 'dicas', 'entrevista', 'contato'])
+        && isBoundedAnalyticsInt(p.home)
+        && isBoundedAnalyticsInt(p.vagas)
+        && isBoundedAnalyticsInt(p.tiposVagas)
+        && isBoundedAnalyticsInt(p.cursos)
+        && isBoundedAnalyticsInt(p.tiposCursos)
+        && isBoundedAnalyticsInt(p.aulas)
+        && isBoundedAnalyticsInt(p.dicas)
+        && isBoundedAnalyticsInt(p.entrevista)
+        && isBoundedAnalyticsInt(p.contato);
+    }
+
+    function isValidAnalyticsDevices(d) {
+      return d is map
+        && d.keys().hasAll(['mobile', 'desktop', 'tablet'])
+        && d.keys().hasOnly(['mobile', 'desktop', 'tablet'])
+        && isBoundedAnalyticsInt(d.mobile)
+        && isBoundedAnalyticsInt(d.desktop)
+        && isBoundedAnalyticsInt(d.tablet);
+    }
+
+    function isValidAnalyticsPeriods(pr) {
+      return pr is map
+        && pr.keys().hasAll(['madrugada', 'manha', 'tarde', 'noite'])
+        && pr.keys().hasOnly(['madrugada', 'manha', 'tarde', 'noite'])
+        && isBoundedAnalyticsInt(pr.madrugada)
+        && isBoundedAnalyticsInt(pr.manha)
+        && isBoundedAnalyticsInt(pr.tarde)
+        && isBoundedAnalyticsInt(pr.noite);
+    }
+
+    function isValidAnalyticsGender(g) {
+      return g is map
+        && g.keys().hasAll(['masculino', 'feminino', 'outro', 'naoInformado'])
+        && g.keys().hasOnly(['masculino', 'feminino', 'outro', 'naoInformado'])
+        && isBoundedAnalyticsInt(g.masculino)
+        && isBoundedAnalyticsInt(g.feminino)
+        && isBoundedAnalyticsInt(g.outro)
+        && isBoundedAnalyticsInt(g.naoInformado);
+    }
+
+    function isValidAnalyticsHours(h) {
+      return h is map
+        && h.keys().hasAll([
+          '00', '01', '02', '03', '04', '05', '06', '07',
+          '08', '09', '10', '11', '12', '13', '14', '15',
+          '16', '17', '18', '19', '20', '21', '22', '23'
+        ])
+        && h.keys().hasOnly([
+          '00', '01', '02', '03', '04', '05', '06', '07',
+          '08', '09', '10', '11', '12', '13', '14', '15',
+          '16', '17', '18', '19', '20', '21', '22', '23'
+        ])
+        && isBoundedAnalyticsInt(h['00']) && isBoundedAnalyticsInt(h['01'])
+        && isBoundedAnalyticsInt(h['02']) && isBoundedAnalyticsInt(h['03'])
+        && isBoundedAnalyticsInt(h['04']) && isBoundedAnalyticsInt(h['05'])
+        && isBoundedAnalyticsInt(h['06']) && isBoundedAnalyticsInt(h['07'])
+        && isBoundedAnalyticsInt(h['08']) && isBoundedAnalyticsInt(h['09'])
+        && isBoundedAnalyticsInt(h['10']) && isBoundedAnalyticsInt(h['11'])
+        && isBoundedAnalyticsInt(h['12']) && isBoundedAnalyticsInt(h['13'])
+        && isBoundedAnalyticsInt(h['14']) && isBoundedAnalyticsInt(h['15'])
+        && isBoundedAnalyticsInt(h['16']) && isBoundedAnalyticsInt(h['17'])
+        && isBoundedAnalyticsInt(h['18']) && isBoundedAnalyticsInt(h['19'])
+        && isBoundedAnalyticsInt(h['20']) && isBoundedAnalyticsInt(h['21'])
+        && isBoundedAnalyticsInt(h['22']) && isBoundedAnalyticsInt(h['23']);
+    }
+
+    function isValidAnalyticsDaily(data, dateKey) {
+      return data.keys().hasAll([
+          'date', 'visits', 'pageViews', 'durationSeconds', 'durationSessions',
+          'pages', 'devices', 'periods', 'hours', 'gender', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'date', 'visits', 'pageViews', 'durationSeconds', 'durationSessions',
+          'pages', 'devices', 'periods', 'hours', 'gender', 'updatedAt'
+        ])
+        && isValidDateKey(dateKey)
+        && data.date == dateKey
+        && isBoundedAnalyticsInt(data.visits)
+        && isBoundedAnalyticsInt(data.pageViews)
+        && isBoundedCounterInt(data.durationSeconds)
+        && isBoundedAnalyticsInt(data.durationSessions)
+        && isValidAnalyticsPages(data.pages)
+        && isValidAnalyticsDevices(data.devices)
+        && isValidAnalyticsPeriods(data.periods)
+        && isValidAnalyticsHours(data.hours)
+        && isValidAnalyticsGender(data.gender)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAnalyticsVisitorCreate(data) {
+      return data.visits <= 5
+        && data.pageViews <= 20
+        && data.durationSeconds <= 600
+        && data.durationSessions <= 5
+        && data.devices.mobile <= 5
+        && data.devices.desktop <= 5
+        && data.devices.tablet <= 5
+        && data.periods.madrugada <= 5
+        && data.periods.manha <= 5
+        && data.periods.tarde <= 5
+        && data.periods.noite <= 5
+        && data.gender.masculino <= 2
+        && data.gender.feminino <= 2
+        && data.gender.outro <= 2
+        && data.gender.naoInformado <= 2;
+    }
+
+    function isValidAnalyticsVisitorUpdate(inc, prev) {
+      return inc.date == prev.date
+        && inc.visits >= prev.visits && inc.visits <= prev.visits + 5
+        && inc.pageViews >= prev.pageViews && inc.pageViews <= prev.pageViews + 20
+        && inc.durationSeconds >= prev.durationSeconds && inc.durationSeconds <= prev.durationSeconds + 600
+        && inc.durationSessions >= prev.durationSessions && inc.durationSessions <= prev.durationSessions + 5
+        && inc.pages.home >= prev.pages.home
+        && inc.pages.vagas >= prev.pages.vagas
+        && inc.pages.tiposVagas >= prev.pages.tiposVagas
+        && inc.pages.cursos >= prev.pages.cursos
+        && inc.pages.tiposCursos >= prev.pages.tiposCursos
+        && inc.pages.aulas >= prev.pages.aulas
+        && inc.pages.dicas >= prev.pages.dicas
+        && inc.pages.entrevista >= prev.pages.entrevista
+        && inc.pages.contato >= prev.pages.contato
+        && inc.devices.mobile >= prev.devices.mobile && inc.devices.mobile <= prev.devices.mobile + 5
+        && inc.devices.desktop >= prev.devices.desktop && inc.devices.desktop <= prev.devices.desktop + 5
+        && inc.devices.tablet >= prev.devices.tablet && inc.devices.tablet <= prev.devices.tablet + 5
+        && inc.periods.madrugada >= prev.periods.madrugada && inc.periods.madrugada <= prev.periods.madrugada + 5
+        && inc.periods.manha >= prev.periods.manha && inc.periods.manha <= prev.periods.manha + 5
+        && inc.periods.tarde >= prev.periods.tarde && inc.periods.tarde <= prev.periods.tarde + 5
+        && inc.periods.noite >= prev.periods.noite && inc.periods.noite <= prev.periods.noite + 5
+        && inc.gender.masculino >= prev.gender.masculino && inc.gender.masculino <= prev.gender.masculino + 2
+        && inc.gender.feminino >= prev.gender.feminino && inc.gender.feminino <= prev.gender.feminino + 2
+        && inc.gender.outro >= prev.gender.outro && inc.gender.outro <= prev.gender.outro + 2
+        && inc.gender.naoInformado >= prev.gender.naoInformado && inc.gender.naoInformado <= prev.gender.naoInformado + 2;
+    }
+
+    function isValidSimuladorBannerDaily(data, dateKey) {
+      return data.keys().hasAll([
+          'date', 'entrevistaViews', 'entrevistaClicks',
+          'curriculoViews', 'curriculoClicks',
+          'fazerCurriculoViews', 'fazerCurriculoClicks', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'date', 'entrevistaViews', 'entrevistaClicks',
+          'curriculoViews', 'curriculoClicks',
+          'fazerCurriculoViews', 'fazerCurriculoClicks', 'updatedAt'
+        ])
+        && isValidDateKey(dateKey)
+        && data.date == dateKey
+        && isBoundedAnalyticsInt(data.entrevistaViews)
+        && isBoundedAnalyticsInt(data.entrevistaClicks)
+        && isBoundedAnalyticsInt(data.curriculoViews)
+        && isBoundedAnalyticsInt(data.curriculoClicks)
+        && isBoundedAnalyticsInt(data.fazerCurriculoViews)
+        && isBoundedAnalyticsInt(data.fazerCurriculoClicks)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSimuladorBannerVisitorCreate(data) {
+      return data.entrevistaViews <= 5
+        && data.entrevistaClicks <= 5
+        && data.curriculoViews <= 5
+        && data.curriculoClicks <= 5
+        && data.fazerCurriculoViews <= 5
+        && data.fazerCurriculoClicks <= 5
+        && (
+          data.entrevistaViews + data.entrevistaClicks +
+          data.curriculoViews + data.curriculoClicks +
+          data.fazerCurriculoViews + data.fazerCurriculoClicks
+        ) >= 1;
+    }
+
+    function isValidSimuladorBannerVisitorUpdate(inc, prev) {
+      return inc.date == prev.date
+        && inc.entrevistaViews >= prev.entrevistaViews && inc.entrevistaViews <= prev.entrevistaViews + 5
+        && inc.entrevistaClicks >= prev.entrevistaClicks && inc.entrevistaClicks <= prev.entrevistaClicks + 5
+        && inc.curriculoViews >= prev.curriculoViews && inc.curriculoViews <= prev.curriculoViews + 5
+        && inc.curriculoClicks >= prev.curriculoClicks && inc.curriculoClicks <= prev.curriculoClicks + 5
+        && inc.fazerCurriculoViews >= prev.fazerCurriculoViews && inc.fazerCurriculoViews <= prev.fazerCurriculoViews + 5
+        && inc.fazerCurriculoClicks >= prev.fazerCurriculoClicks && inc.fazerCurriculoClicks <= prev.fazerCurriculoClicks + 5;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+    match /test/connection {
+      allow get: if request.time != null;
+      allow write: if false;
+    }
+
+    match /vagas/{vagaId} {
+      allow get: if isValidId(vagaId);
+      allow list: if request.time != null;
+      allow create: if isGerente() && isValidId(vagaId) && isValidVaga(incoming(), vagaId);
+      allow update: if isGerente() && isValidId(vagaId) && isValidVaga(incoming(), vagaId)
+        && incoming().id == existing().id && incoming().criadoEm == existing().criadoEm;
+      allow delete: if isGerente() && isValidId(vagaId);
+    }
+
+    match /cursos/{cursoId} {
+      allow get: if isValidId(cursoId);
+      allow list: if request.time != null;
+      allow create: if isGerente() && isValidId(cursoId) && isValidCurso(incoming(), cursoId);
+      allow update: if isGerente() && isValidId(cursoId) && isValidCurso(incoming(), cursoId)
+        && incoming().id == existing().id && incoming().criadoEm == existing().criadoEm;
+      allow delete: if isGerente() && isValidId(cursoId);
+    }
+
+    match /dicas/{dicaId} {
+      allow get: if isValidId(dicaId);
+      allow list: if request.time != null;
+      allow create: if isGerente() && isValidId(dicaId) && isValidDica(incoming(), dicaId);
+      allow update: if isGerente() && isValidId(dicaId) && isValidDica(incoming(), dicaId)
+        && incoming().id == existing().id;
+      allow delete: if isGerente() && isValidId(dicaId);
+    }
+
+    match /aulas/{aulaId} {
+      allow get: if isValidId(aulaId);
+      allow list: if request.time != null;
+      allow create: if isGerente() && isValidId(aulaId) && isValidAula(incoming(), aulaId);
+      allow update: if isGerente() && isValidId(aulaId) && isValidAula(incoming(), aulaId)
+        && incoming().id == existing().id;
+      allow delete: if isGerente() && isValidId(aulaId);
+    }
+
+    match /depoimentos/{depoimentoId} {
+      allow get: if isValidId(depoimentoId) && (
+        (existing().aprovado == true && existing().status == 'aprovado')
+        || isGerente()
+        || (isVerifiedUser() && existing().autorUid == request.auth.uid)
+        || isAnyCollaborator()
+      );
+      allow list: if (resource.data.aprovado == true && resource.data.status == 'aprovado')
+        || isMasterGerente()
+        || (isVerifiedUser() && resource.data.autorUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(depoimentoId)
+        && isValidDepoimento(incoming(), depoimentoId)
+        && incoming().autorUid == request.auth.uid
+        && (
+          isGerente()
+          || (isAnyCollaborator() && incoming().aprovado == false && incoming().status == 'pendente')
+        );
+      allow update: if isGerente()
+        && isValidId(depoimentoId)
+        && isValidDepoimento(incoming(), depoimentoId)
+        && incoming().id == existing().id
+        && incoming().criadoEm == existing().criadoEm
+        && incoming().autorUid == existing().autorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nome', 'bairro', 'fotoUrl', 'texto', 'aprovado',
+          'status', 'motivoRejeicao', 'updatedAt'
+        ]);
+      allow delete: if isGerente() && isValidId(depoimentoId);
+    }
+
+    match /pendingActions/{pendingId} {
+      allow get: if isValidId(pendingId) && (
+        isGerente()
+        || (isVerifiedUser() && existing().autorUid == request.auth.uid)
+      );
+      allow list: if isMasterGerente()
+        || (isVerifiedUser() && resource.data.autorUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(pendingId)
+        && isValidPendingAction(incoming(), pendingId)
+        && incoming().autorUid == request.auth.uid
+        && incoming().status == 'pendente'
+        && (isGerente() || isAnyCollaborator());
+      allow update: if isGerente()
+        && isValidId(pendingId)
+        && isValidPendingAction(incoming(), pendingId)
+        && incoming().id == existing().id
+        && incoming().autorUid == existing().autorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'motivoRejeicao', 'updatedAt']);
+      allow delete: if isGerente() && isValidId(pendingId);
+    }
+
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if request.time != null;
+      allow create: if isGerente() && isValidId(settingId) && isValidPortalSetting(settingId, incoming());
+      allow update: if isGerente() && isValidId(settingId) && isValidPortalSetting(settingId, incoming())
+        && incoming().settingType == existing().settingType;
+      allow delete: if isGerente() && isValidId(settingId);
+    }
+
+    match /portalStats/{statId} {
+      allow get: if statId in ['accessCounter', 'popupAdStats'];
+      allow list: if false;
+      allow create: if (statId == 'accessCounter' && isGerente() && isValidAccessCounter(incoming()))
+        || (statId == 'popupAdStats' && isValidPopupAdStats(incoming()) && (isGerente() || isValidPopupAdStatsInitial(incoming())));
+      allow update: if (
+          statId == 'accessCounter'
+          && isValidAccessCounter(incoming())
+          && (
+            isGerente()
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['totalAcessos', 'acessosHoje', 'dataHoje', 'updatedAt'])
+              && isValidAccessIncrement(incoming(), existing())
+            )
+          )
+        ) || (
+          statId == 'popupAdStats'
+          && isValidPopupAdStats(incoming())
+          && (
+            isGerente()
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'totalCliques', 'cliquesHoje', 'dataHoje', 'totalVisualizacoes',
+                'cliquesManha', 'cliquesTarde', 'cliquesNoite',
+                'cliquesVagas', 'cliquesCursos', 'cliquesDicas', 'updatedAt'
+              ])
+              && (isValidPopupAdViewIncrement(incoming(), existing()) || isValidPopupAdClickIncrement(incoming(), existing()))
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /adminProfiles/{profileId} {
+      allow get: if isValidId(profileId) && (isGerente() || isAnyCollaborator());
+      allow list: if false;
+      allow create, update: if isGerente() && isValidId(profileId) && isValidAdminProfilePublic(profileId, incoming());
+      allow delete: if false;
+    }
+
+    match /adminSecrets/{profileId} {
+      allow get: if isValidId(profileId) && (isGerente() || isCollaboratorFor(profileId));
+      allow list: if false;
+      allow create, update: if isGerente() && isValidId(profileId) && isValidAdminSecret(profileId, incoming());
+      allow delete: if false;
+    }
+
+    match /collaborators/{profileId} {
+      allow get: if isValidId(profileId) && (
+        isGerente()
+        || (isVerifiedUser() && existing().email == request.auth.token.email)
+      );
+      allow list: if false;
+      allow create, update: if isGerente() && isValidId(profileId) && isValidCollaborator(profileId, incoming());
+      allow delete: if isGerente() && isValidId(profileId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isMasterGerente() || (isVerifiedUser() && userId == request.auth.uid));
+      allow list: if false;
+      allow create: if isMasterGerente() && isValidId(userId)
+        && incoming().keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && incoming().uid == userId
+        && incoming().role == 'gerente'
+        && incoming().email is string && incoming().email.size() <= 200
+        && incoming().createdAt == request.time;
+      allow update: if isMasterGerente() && isValidId(userId)
+        && incoming().keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == 'gerente'
+        && incoming().email is string && incoming().email.size() <= 200;
+      allow delete: if isMasterGerente() && isValidId(userId);
+    }
+
+    match /analyticsDaily/{dateKey} {
+      allow get: if isGerente() && isValidDateKey(dateKey);
+      allow list: if isMasterGerente();
+      allow create: if isValidDateKey(dateKey)
+        && isValidAnalyticsDaily(incoming(), dateKey)
+        && (isGerente() || isValidAnalyticsVisitorCreate(incoming()));
+      allow update: if isValidDateKey(dateKey)
+        && isValidAnalyticsDaily(incoming(), dateKey)
+        && (
+          isGerente()
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'visits', 'pageViews', 'durationSeconds', 'durationSessions',
+              'pages', 'devices', 'periods', 'hours', 'gender', 'updatedAt'
+            ])
+            && isValidAnalyticsVisitorUpdate(incoming(), existing())
+          )
+        );
+      allow delete: if isGerente() && isValidDateKey(dateKey);
+    }
+
+    match /simuladorBannerDaily/{dateKey} {
+      allow get: if isGerente() && isValidDateKey(dateKey);
+      allow list: if isMasterGerente();
+      allow create: if isValidDateKey(dateKey)
+        && isValidSimuladorBannerDaily(incoming(), dateKey)
+        && (isGerente() || isValidSimuladorBannerVisitorCreate(incoming()));
+      allow update: if isValidDateKey(dateKey)
+        && isValidSimuladorBannerDaily(incoming(), dateKey)
+        && (
+          isGerente()
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'entrevistaViews', 'entrevistaClicks',
+              'curriculoViews', 'curriculoClicks',
+              'fazerCurriculoViews', 'fazerCurriculoClicks', 'updatedAt'
+            ])
+            && isValidSimuladorBannerVisitorUpdate(incoming(), existing())
+          )
+        );
+      allow delete: if isGerente() && isValidDateKey(dateKey);
+    }
+  }
+}

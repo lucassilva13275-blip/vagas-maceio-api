@@ -1,0 +1,6 @@
+{
+  "name": "Vagas em Maceió",
+  "description": "Portal oficial de vagas de emprego, jovem aprendiz, estágios e cursos de capacitação profissional em Maceió e região.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
