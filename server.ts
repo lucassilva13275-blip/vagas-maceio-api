@@ -194,23 +194,6 @@ function looksMostlyEnglish(text: string): boolean {
 async function startServer() {
  const app = express();
 
-app.use((req, res, next) => {
-  const allowedOrigins = [
-    'https://vagasmaceio.com',
-    'https://www.vagasmaceio.com',
-  ];
-  const origin = req.headers.origin;
-  if (origin && allowedOrigins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(204);
-  }
-  next();
-});
-
   app.use(express.json({ limit: '8mb' }));
 
   // Health check
